@@ -51,21 +51,21 @@ def _get_diarization_pipeline():
             token = os.environ.get("HUGGINGFACE_ACCESS_TOKEN", "").strip()
             if not token:
                 raise RuntimeError(
-                    "HUGGINGFACE_ACCESS_TOKEN is not set. "
+                    "HUGGINGFACE_ACCESS_TOKEN is not set or lacks access. "
                     "Create a token at hf.co/settings/tokens, accept the model "
-                    "conditions at hf.co/pyannote/speaker-diarization and "
-                    "hf.co/pyannote/segmentation, then add the token to .env."
+                    "conditions at hf.co/pyannote/speaker-diarization-3.1 and "
+                    "hf.co/pyannote/segmentation-3.0, then add the token to .env."
                 )
 
             _diarization_pipeline = Pipeline.from_pretrained(
-                "pyannote/speaker-diarization@2.1",
-                use_auth_token=token,
+                "pyannote/speaker-diarization-3.1",
+                token=token,
             )
 
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
             _diarization_pipeline.to(device)
             logger.info(
-                "pyannote speaker-diarization@2.1 pipeline loaded (device=%s).", device
+                "pyannote speaker-diarization-3.1 pipeline loaded (device=%s).", device
             )
         except RuntimeError:
             raise
@@ -130,6 +130,9 @@ def _assign_speaker(diarization: Any, start: float, end: float) -> str:
     Falls back to ``"SPEAKER_00"`` if no diarized turn overlaps at all.
     """
     speaker_times: dict[str, float] = {}
+    if hasattr(diarization, "speaker_diarization") and not hasattr(diarization, "itertracks"):
+        diarization = diarization.speaker_diarization
+        
     for seg, _, label in diarization.itertracks(yield_label=True):
         overlap = min(seg.end, end) - max(seg.start, start)
         if overlap > 0.0:
